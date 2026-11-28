@@ -4,10 +4,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { ClipboardPaste, Loader2, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useWebMCP } from "use-webmcp-tool";
 import { supabase } from "@/integrations/supabase/client";
 import { must, questionsQuery } from "@/lib/data";
 import { LETTERS, type Question } from "@/lib/exam";
 import { adaptQuestion, generateQuestion, parseQuestions } from "@/lib/ai.functions";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 import { QuestionEditor, emptyDraft, type Draft } from "@/components/QuestionEditor";
 import { Button } from "@/components/ui/button";
 import { TagSelector } from "@/components/TagSelector";
@@ -37,6 +39,40 @@ function Questoes() {
   const allTags = useMemo(() => [...new Set(questions.flatMap((q) => q.tags))].sort(), [questions]);
   const filtered = questions.filter((q) =>
     (!search || q.statement.toLowerCase().includes(search.toLowerCase())) && tagFilter.every((t) => q.tags.includes(t)));
+
+  useWebMCP({
+    name: "list_questions",
+    description: "Lista as questões visíveis na tela atual do banco de questões, respeitando busca e filtros ativos.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    execute: () => runWebMCPTool("list_questions", () =>
+      filtered.length === 0
+        ? "Nenhuma questão visível."
+        : filtered.map((q) => `${q.id} [${q.type === "objective" ? "Objetiva" : "Subjetiva"}] ${q.statement.slice(0, 90)}`).join("\n")),
+  });
+
+  useWebMCP({
+    name: "filter_questions",
+    description: "Filtra as questões exibidas na tela por texto no enunciado e/ou tags.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        search: { type: "string", description: "Texto para buscar no enunciado (vazio para limpar)." },
+        tags: { type: "array", items: { type: "string" }, description: "Lista de tags para filtrar (vazio para limpar)." },
+      },
+      additionalProperties: false,
+    },
+    execute: ({ search: nextSearch, tags: nextTags }: { search?: string; tags?: string[] }) =>
+      runWebMCPTool("filter_questions", () => {
+        if (nextSearch !== undefined && typeof nextSearch !== "string") throw new Error("Parâmetro search deve ser texto.");
+        if (nextTags !== undefined && (!Array.isArray(nextTags) || nextTags.some((t) => typeof t !== "string"))) {
+          throw new Error("Parâmetro tags deve ser uma lista de textos.");
+        }
+        if (nextSearch !== undefined) setSearch(nextSearch);
+        if (nextTags !== undefined) setTagFilter(nextTags.map((t) => t.trim().toLowerCase()).filter(Boolean));
+        return "Filtros de questões atualizados.";
+      }),
+  });
 
   const save = useMutation({
     mutationFn: async () => {

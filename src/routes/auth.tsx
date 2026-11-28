@@ -3,11 +3,15 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { oauthReturnPath } from "@/lib/oauth-return-path";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: (s: Record<string, unknown>): { next?: string } => (
+    typeof s["next"] === "string" ? { next: oauthReturnPath(s["next"], "/questoes") } : {}
+  ),
   head: () => ({
     meta: [
       { title: "Entrar — Banca" },
@@ -23,16 +27,22 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
+  const search = Route.useSearch();
+  const next = search.next ?? "/questoes";
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { if (data.session) navigate({ to: "/questoes" }); });
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => { if (s) navigate({ to: "/questoes" }); });
+    const goNext = () => {
+      if (next === "/questoes") navigate({ to: "/questoes" });
+      else window.location.assign(next);
+    };
+    supabase.auth.getSession().then(({ data }) => { if (data.session) goNext(); });
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => { if (s) goNext(); });
     return () => data.subscription.unsubscribe();
-  }, [navigate]);
+  }, [navigate, next]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,7 +51,7 @@ function AuthPage() {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) toast.error("E-mail ou senha incorretos");
     } else {
-      const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + "/questoes" } });
+      const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: new URL(next, window.location.origin).href } });
       if (error) toast.error(error.message);
       else toast.success("Conta criada! Confira seu e-mail para confirmar.");
     }
@@ -49,7 +59,10 @@ function AuthPage() {
   }
 
   async function google() {
-    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth" });
+    const redirectUri = next === "/questoes"
+      ? window.location.origin + "/auth"
+      : new URL(`/auth?next=${encodeURIComponent(next)}`, window.location.origin).href;
+    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: redirectUri });
     if (r.error) toast.error("Não foi possível entrar com Google");
   }
 

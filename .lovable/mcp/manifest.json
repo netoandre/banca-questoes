@@ -1,0 +1,228 @@
+{
+  "version": 1,
+  "sdk_version": "3.6.0",
+  "path": "/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://tgytqzxrenkjzrldwwow.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "banca",
+      "version": "0.1.0",
+      "title": "Banca."
+    },
+    "tools": [
+      {
+        "name": "list_classes",
+        "title": "Listar turmas",
+        "description": "Lista as turmas cadastradas do professor, opcionalmente filtradas por semestre.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "semester": {
+              "description": "Semestre para filtrar (ex.: 2026.2).",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "create_class",
+        "title": "Criar turma",
+        "description": "Cadastra uma nova turma para o professor em um semestre.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Nome da turma (ex.: Cálculo I — Turma A)."
+            },
+            "semester": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Semestre da turma (ex.: 2026.2)."
+            }
+          },
+          "required": [
+            "name",
+            "semester"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_questions",
+        "title": "Listar questões",
+        "description": "Lista questões do banco do professor com busca opcional por enunciado ou tag.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "search": {
+              "description": "Texto para buscar no enunciado.",
+              "type": "string"
+            },
+            "tag": {
+              "description": "Tag exata para filtrar (sem #).",
+              "type": "string"
+            },
+            "limit": {
+              "description": "Quantidade máxima de questões (padrão 30).",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "create_question",
+        "title": "Criar questão",
+        "description": "Adiciona uma nova questão objetiva ou subjetiva ao banco de questões do professor.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "objective",
+                "subjective"
+              ],
+              "description": "Tipo da questão: objective ou subjective."
+            },
+            "statement": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Enunciado da questão."
+            },
+            "options": {
+              "description": "Alternativas (obrigatório para questões objetivas).",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "correct_index": {
+              "description": "Índice (base 0) da alternativa correta para questões objetivas.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "answer_key": {
+              "description": "Gabarito esperado para questões subjetivas.",
+              "type": "string"
+            },
+            "tags": {
+              "description": "Tags para organizar a questão.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "type",
+            "statement"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_exams",
+        "title": "Listar provas",
+        "description": "Lista as provas cadastradas do professor, opcionalmente filtradas por turma.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "class_id": {
+              "description": "ID da turma para filtrar.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_exam_versions",
+        "title": "Ver versões e gabaritos da prova",
+        "description": "Lista as versões geradas de uma prova específica com seus respectivos gabaritos salvos.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "exam_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "ID da prova."
+            }
+          },
+          "required": [
+            "exam_id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}

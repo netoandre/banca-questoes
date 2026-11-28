@@ -3,8 +3,10 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { useState } from "react";
 import { FileText, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useWebMCP } from "use-webmcp-tool";
 import { supabase } from "@/integrations/supabase/client";
 import { classesQuery, examsQuery, must, questionsQuery } from "@/lib/data";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 import { ExamEditor, type ExamDraft } from "@/components/ExamEditor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +32,38 @@ function Provas() {
   });
   const del = useMutation({ mutationFn: async (id: string) => must(await supabase.from("exams").delete().eq("id", id)), onSuccess: () => qc.invalidateQueries({ queryKey: ["exams"] }), onError: e => toast.error(e.message) });
   const filtered = exams.filter(e => e.title.toLocaleLowerCase().includes(search.toLocaleLowerCase()) && (!classId || e.class_id === classId));
+
+  useWebMCP({
+    name: "list_exams",
+    description: "Lista as provas visíveis na tela atual, respeitando busca e filtro de turma.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    execute: () => runWebMCPTool("list_exams", () =>
+      filtered.length === 0 ? "Nenhuma prova visível." : filtered.map((e) => `${e.id}: ${e.title} (${e.question_ids.length} questões)`).join("\n")),
+  });
+
+  useWebMCP({
+    name: "filter_exams",
+    description: "Filtra as provas exibidas na tela por título e/ou ID da turma.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        search: { type: "string", description: "Texto para buscar no título da prova (vazio para limpar)." },
+        class_id: { type: "string", description: "ID da turma para filtrar (vazio para mostrar todas)." },
+      },
+      additionalProperties: false,
+    },
+    execute: ({ search: nextSearch, class_id: nextClassId }: { search?: string; class_id?: string }) =>
+      runWebMCPTool("filter_exams", () => {
+        if (nextSearch !== undefined && typeof nextSearch !== "string") throw new Error("Parâmetro search deve ser texto.");
+        if (nextClassId !== undefined && typeof nextClassId !== "string") throw new Error("Parâmetro class_id deve ser texto.");
+        if (nextClassId && !classes.some((c) => c.id === nextClassId)) throw new Error("Turma não encontrada.");
+        if (nextSearch !== undefined) setSearch(nextSearch);
+        if (nextClassId !== undefined) setClassId(nextClassId);
+        return "Filtros de provas atualizados.";
+      }),
+  });
+
   return <div>
     <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-bold text-ink">Provas</h1><Button onClick={() => setDraft({ title: "", header: "", class_id: classId || null, question_ids: [], question_weights: {}, order_by_weight: true })}><Plus /> Nova prova</Button></div>
     <div className="mt-6 flex flex-wrap gap-3"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Buscar provas" placeholder="Buscar avaliações…" className="pl-9" value={search} onChange={e => setSearch(e.target.value)} /></div><select aria-label="Filtrar por turma" className="h-10 max-w-full rounded-md border bg-background px-3 text-sm" value={classId} onChange={e => setClassId(e.target.value)}><option value="">Todas as turmas</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name} — {c.semester}</option>)}</select></div>
