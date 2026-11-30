@@ -85,4 +85,27 @@ describe("buildVersion", () => {
     }
     expect(sawNonAscending).toBe(true);
   });
+
+  it("distributes correct answer letters evenly instead of clumping on one letter", () => {
+    const eight = Array.from({ length: 8 }, (_, i) => q(`q${i}`, 1));
+    for (let run = 0; run < 20; run++) {
+      const v = buildVersion(eight);
+      const counts: Record<string, number> = { A: 0, B: 0, C: 0, D: 0 };
+      for (const it of v) {
+        if (it.correct_letter) counts[it.correct_letter] = (counts[it.correct_letter] ?? 0) + 1;
+      }
+      expect(counts).toEqual({ A: 2, B: 2, C: 2, D: 2 });
+    }
+  });
+
+  it("varies correct letters across A and B versions", () => {
+    const eight = Array.from({ length: 8 }, (_, i) => q(`q${i}`, 1));
+    const [a, b] = generateExamVersions("exam", eight.map((x) => x.id), eight, ["A", "B"]);
+    const mapA = new Map(a?.items.map((it) => [it.question_id, it.correct_letter]));
+    let different = 0;
+    for (const it of b?.items ?? []) {
+      if (mapA.get(it.question_id) !== it.correct_letter) different++;
+    }
+    expect(different).toBeGreaterThanOrEqual(4);
+  });
 });

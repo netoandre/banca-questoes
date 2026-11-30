@@ -1,4 +1,4 @@
-import { buildVersion, type BuildVersionOptions, type Question } from "./exam";
+import { buildVersion, LETTERS, type BuildVersionOptions, type Question } from "./exam";
 
 export function validateExamQuestions(ids: string[], questions: Question[]): Question[] {
   if (ids.length === 0) throw new Error("Selecione ao menos uma questão.");
@@ -18,5 +18,17 @@ export function generateExamVersions(
   options?: Pick<BuildVersionOptions, "weights" | "orderByWeight">,
 ) {
   const selected = validateExamQuestions(ids, questions);
-  return labels.map(label => ({ exam_id: examId, label, items: buildVersion(selected, options) }));
+  const usedSlots: Record<string, Set<number>> = {};
+  return labels.map((label) => {
+    const items = buildVersion(selected, { ...options, avoidCorrectSlots: usedSlots });
+    for (const item of items) {
+      if (item.correct_letter) {
+        const pos = LETTERS.indexOf(item.correct_letter);
+        if (pos >= 0) {
+          (usedSlots[item.question_id] ??= new Set()).add(pos);
+        }
+      }
+    }
+    return { exam_id: examId, label, items };
+  });
 }

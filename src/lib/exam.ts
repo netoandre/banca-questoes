@@ -42,6 +42,7 @@ export interface BuildVersionOptions {
   rand?: () => number;
   weights?: Record<string, number>;
   orderByWeight?: boolean;
+  avoidCorrectSlots?: Record<string, Set<number>>;
 }
 
 export function questionWeight(q: Question, weights?: Record<string, number>): number {
@@ -49,8 +50,30 @@ export function questionWeight(q: Question, weights?: Record<string, number>): n
   return typeof w === "number" && Number.isFinite(w) && w > 0 ? w : (Number(q.weight) || 1);
 }
 
+function pickBalancedSlot(
+  optionCount: number,
+  slotCounts: number[],
+  rand: () => number,
+  avoid?: Set<number>,
+): number {
+  let minCount = Infinity;
+  for (let s = 0; s < optionCount; s++) {
+    const c = slotCounts[s] ?? 0;
+    if (c < minCount) minCount = c;
+  }
+  const leastUsed: number[] = [];
+  for (let s = 0; s < optionCount; s++) {
+    if ((slotCounts[s] ?? 0) === minCount) leastUsed.push(s);
+  }
+  const preferred = avoid ? leastUsed.filter((s) => !avoid.has(s)) : [];
+  const pool = preferred.length > 0 ? preferred : leastUsed;
+  const chosen = pool[Math.floor(rand() * pool.length)] ?? 0;
+  slotCounts[chosen] = (slotCounts[chosen] ?? 0) + 1;
+  return chosen;
+}
+
 export function buildVersion(questions: Question[], options: BuildVersionOptions = {}): VersionItem[] {
-  const { rand = Math.random, weights, orderByWeight = true } = options;
+  const { rand = Math.random, weights, orderByWeight = true, avoidCorrectSlots } = options;
   const ordered: Question[] = [];
   if (orderByWeight) {
     const distinctWeights = [...new Set(questions.map((q) => questionWeight(q, weights)))].sort((a, b) => a - b);
@@ -63,10 +86,22 @@ export function buildVersion(questions: Question[], options: BuildVersionOptions
   } else {
     ordered.push(...shuffle(questions, rand));
   }
+  const slotCounts: number[] = [];
   return ordered.map((q, i) => {
     const weight = questionWeight(q, weights);
     if (q.type === "objective") {
-      const idx = shuffle(q.options.map((_, k) => k), rand);
+      const optCount = q.options.length;
+      let idx: number[];
+      if (q.correct_index != null && q.correct_index >= 0 && q.correct_index < optCount) {
+        const targetPos = pickBalancedSlot(optCount, slotCounts, rand, avoidCorrectSlots?.[q.id]);
+        const distractors = shuffle(
+          q.options.map((_, k) => k).filter((k) => k !== q.correct_index),
+          rand,
+        );
+        idx = [...distractors.slice(0, targetPos), q.correct_index, ...distractors.slice(targetPos)];
+      } else {
+        idx = shuffle(q.options.map((_, k) => k), rand);
+      }
       const pos = q.correct_index == null ? -1 : idx.indexOf(q.correct_index);
       return {
         number: i + 1, question_id: q.id, type: q.type, statement: q.statement,

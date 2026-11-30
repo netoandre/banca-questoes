@@ -9,9 +9,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { must, questionsQuery } from "@/lib/data";
 import { LETTERS, type Question } from "@/lib/exam";
 import { adaptQuestion, generateQuestion, parseQuestions } from "@/lib/ai.functions";
+import { parseQuestionsFromText } from "@/lib/question-parser";
 import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 import { QuestionEditor, emptyDraft, type Draft } from "@/components/QuestionEditor";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { TagSelector } from "@/components/TagSelector";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -175,14 +177,21 @@ function QuestionCard({ q, actions }: { q: Question; actions?: React.ReactNode }
 function ImportDialog({ open, onOpenChange, onDone, existingTags }: { open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void; existingTags: string[] }) {
   const parseFn = useServerFn(parseQuestions);
   const [text, setText] = useState("");
+  const [answerKeyText, setAnswerKeyText] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [busy, setBusy] = useState(false);
 
+  function parseByPattern() {
+    const parsed = parseQuestionsFromText(text, answerKeyText);
+    if (parsed.length === 0) { toast.error("Nenhuma questão identificada pelos padrões de texto"); return; }
+    setDrafts(parsed.map((q) => ({ ...q, tags: [...tags] })));
+  }
   async function parse() {
     setBusy(true);
     try {
-      const { questions } = await parseFn({ data: { text } });
+      const combined = answerKeyText.trim() ? `${text}\n\nGabarito:\n${answerKeyText}` : text;
+      const { questions } = await parseFn({ data: { text: combined } });
       setDrafts(questions.map((q) => ({ ...q, tags: [...tags] })));
       if (questions.length === 0) toast.error("Nenhuma questão identificada");
     } catch { toast.error("Não foi possível ler as questões. Tente novamente."); }
@@ -195,7 +204,7 @@ function ImportDialog({ open, onOpenChange, onDone, existingTags }: { open: bool
     setBusy(false);
     if (error) { toast.error(error.message); return; }
     toast.success(`${drafts.length} questões salvas`);
-    setDrafts(null); setText(""); setTags([]); onOpenChange(false); onDone();
+    setDrafts(null); setText(""); setAnswerKeyText(""); setTags([]); onOpenChange(false); onDone();
   }
 
   return (
@@ -204,7 +213,14 @@ function ImportDialog({ open, onOpenChange, onDone, existingTags }: { open: bool
         <DialogHeader><DialogTitle>{drafts ? `Revise ${drafts.length} questões` : "Colar questões"}</DialogTitle></DialogHeader>
         {!drafts ? (
           <div className="space-y-3">
-            <Textarea rows={14} placeholder={"Cole aqui as questões, alternativas e gabarito em qualquer formato.\n\n1) Qual é...\na) ...\nb) ...\n\nGabarito: 1-B"} value={text} onChange={(e) => setText(e.target.value)} className="font-serif" />
+            <div className="space-y-1">
+              <Label className="text-xs">Questões</Label>
+              <Textarea rows={11} placeholder={"Cole aqui as questões e alternativas.\nEx.: 1) Qual é... ou Questão 1 / 1-\na) ...  b) ... (ou a. / a -)\nUse --- ou —- para separar questões; sem alternativas vira subjetiva."} value={text} onChange={(e) => setText(e.target.value)} className="font-serif" />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Gabarito (opcional)</Label>
+              <Textarea rows={3} placeholder={"Ex.: 1-B, 2-A, 3-C  ou  1) B  ou apenas a ordem: B A C"} value={answerKeyText} onChange={(e) => setAnswerKeyText(e.target.value)} className="font-serif" />
+            </div>
             <TagSelector label="Tags para todas as questões" value={tags} onChange={setTags} existingTags={existingTags} />
           </div>
         ) : (
@@ -221,7 +237,10 @@ function ImportDialog({ open, onOpenChange, onDone, existingTags }: { open: bool
         <DialogFooter>
           {drafts && <Button variant="outline" onClick={() => setDrafts(null)}>Voltar</Button>}
           {!drafts ? (
-            <Button onClick={parse} disabled={busy || !text.trim()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Identificar com IA</Button>
+            <>
+              <Button variant="outline" onClick={parse} disabled={busy || !text.trim()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Identificar com IA</Button>
+              <Button onClick={parseByPattern} disabled={busy || !text.trim()}>Identificar sem IA</Button>
+            </>
           ) : (
             <Button onClick={saveAll} disabled={busy || drafts.length === 0}>Salvar todas</Button>
           )}
