@@ -5,17 +5,18 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 
-export function TagSelector({ value, onChange, existingTags, label = "Tags" }: {
+export function TagSelector({ value, onChange, existingTags, label = "Tags", allowCreate = true }: {
   value: string[];
   onChange: (tags: string[]) => void;
   existingTags: string[];
   label?: string;
+  allowCreate?: boolean;
 }) {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const options = [...new Set([...existingTags, ...value])].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const newTag = search.trim().toLowerCase();
-  const canCreate = Boolean(newTag) && !options.includes(newTag);
+  const canCreate = allowCreate && Boolean(newTag) && !options.includes(newTag);
   const toggle = (tag: string) => onChange(value.includes(tag) ? value.filter((t) => t !== tag) : [...value, tag]);
   const create = () => {
     if (!canCreate) return;
@@ -41,7 +42,7 @@ export function TagSelector({ value, onChange, existingTags, label = "Tags" }: {
           </PopoverTrigger>
           <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-0">
             <Command>
-              <CommandInput aria-label="Buscar ou criar tag" placeholder="Buscar ou criar tag…" value={search} onValueChange={setSearch}
+              <CommandInput aria-label={allowCreate ? "Buscar ou criar tag" : "Buscar tag"} placeholder={allowCreate ? "Buscar ou criar tag…" : "Buscar tag…"} value={search} onValueChange={setSearch}
                 onKeyDown={(e) => { if (e.key === ",") { e.preventDefault(); create(); } }} />
               <CommandList className="max-h-52">
                 <CommandEmpty>Nenhuma tag encontrada.</CommandEmpty>
