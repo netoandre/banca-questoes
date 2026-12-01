@@ -14,6 +14,7 @@ import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 import { QuestionEditor, emptyDraft, type Draft } from "@/components/QuestionEditor";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { TagFilter } from "@/components/TagFilter";
 import { TagSelector } from "@/components/TagSelector";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -115,14 +116,9 @@ function Questoes() {
         <Search className="h-4 w-4 text-muted-foreground" />
         <input className="h-10 flex-1 bg-transparent text-sm outline-none" placeholder="Buscar no enunciado…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
-      {allTags.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {allTags.map((t) => (
-            <button key={t} onClick={() => setTagFilter((f) => f.includes(t) ? f.filter((x) => x !== t) : [...f, t])}
-              className={`max-w-full break-all rounded-full border px-2.5 py-0.5 text-left text-xs ${tagFilter.includes(t) ? "border-accent bg-accent text-accent-foreground" : "bg-paper text-muted-foreground"}`}>#{t}</button>
-          ))}
-        </div>
-      )}
+      <div className="mt-3">
+        <TagFilter value={tagFilter} onChange={setTagFilter} existingTags={allTags} />
+      </div>
       <p className="mt-4 text-sm text-muted-foreground">{filtered.length} questão(ões)</p>
       <div className="mt-2 space-y-3">
         {filtered.map((q) => (

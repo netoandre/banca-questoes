@@ -5,6 +5,7 @@ import type { Question } from "@/lib/exam";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { TagFilter } from "@/components/TagFilter";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
@@ -25,10 +26,10 @@ export function ExamEditor({ value, onChange, classes, questions }: {
   value: ExamDraft; onChange: (value: ExamDraft) => void; classes: ClassRow[]; questions: Question[];
 }) {
   const [search, setSearch] = useState("");
-  const [tag, setTag] = useState("");
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [bulkWeight, setBulkWeight] = useState("1");
   const tags = [...new Set(questions.flatMap(q => q.tags))].sort();
-  const filtered = questions.filter(q => q.statement.toLocaleLowerCase().includes(search.toLocaleLowerCase()) && (!tag || q.tags.includes(tag)));
+  const filtered = questions.filter(q => q.statement.toLocaleLowerCase().includes(search.toLocaleLowerCase()) && selectedTags.every(t => q.tags.includes(t)));
   const selected = questions.filter(q => value.question_ids.includes(q.id));
   const getWeight = (id: string) => value.question_weights[id] ?? 1;
   const totalPoints = selected.reduce((s, q) => s + getWeight(q.id), 0);
@@ -94,8 +95,9 @@ export function ExamEditor({ value, onChange, classes, questions }: {
         <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => applyBulkWeight("subjective")}>Todas subjetivas</Button>
       </div>
     )}
-    <div className="flex flex-wrap gap-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Buscar questões" placeholder="Buscar questões…" className="pl-9" value={search} onChange={e => setSearch(e.target.value)} /></div>
-      <select aria-label="Filtrar por tag" className="h-10 max-w-full rounded-md border bg-background px-3 text-sm" value={tag} onChange={e => setTag(e.target.value)}><option value="">Todas as tags</option>{tags.map(t => <option key={t} value={t}>#{t}</option>)}</select>
+    <div className="space-y-2">
+      <div className="relative min-w-0"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Buscar questões" placeholder="Buscar questões…" className="pl-9" value={search} onChange={e => setSearch(e.target.value)} /></div>
+      <TagFilter value={selectedTags} onChange={setSelectedTags} existingTags={tags} />
     </div>
     <div className="flex gap-2"><Button type="button" size="sm" variant="outline" onClick={() => onChange({ ...value, question_ids: [...new Set([...value.question_ids, ...filtered.map(q => q.id)])] })}>Selecionar filtradas</Button><Button type="button" size="sm" variant="ghost" onClick={() => onChange({ ...value, question_ids: [] })}>Limpar</Button></div>
     <div className="max-h-72 overflow-y-auto divide-y border-y">
